@@ -245,6 +245,8 @@ fn main(ui: &mut Ui, mut a: Rect) {
 fn shortcuts(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let focus = st.timer.as_ref().is_some_and(|t| t.focus);
+    let airplane = st.net.wifi != Some(true) && st.net.bluetooth != Some(true);
+    let night = smooth_platform::util::night_light_on();
     let tiles: [(char, &str, Option<bool>, Act); 8] = [
         (g::BELL, tr("Quiet"), Some(st.cfg.alerts.do_not_disturb), Act::Set(Rc::new(|c| c.alerts.do_not_disturb ^= true))),
         (g::FOCUS, tr("Focus"), Some(focus), if focus { Act::TimerStop } else { Act::Focus }),
@@ -254,8 +256,8 @@ fn shortcuts(ui: &mut Ui, mut a: Rect) {
         }),
         (g::PICTURE, tr("Screenshot"), None, Act::Url("ms-screenclip:".into())),
         (g::PICKER, tr("Colour picker"), None, Act::ColorPicker),
-        (g::NIGHT, tr("Night light"), None, Act::Url("ms-settings:nightlight".into())),
-        ('\u{E709}', tr("Airplane"), None, Act::Url("ms-settings:network-airplanemode".into())),
+        (g::NIGHT, tr("Night light"), Some(night), Act::NightLight),
+        ('\u{E709}', tr("Airplane"), Some(airplane), Act::Airplane),
         (g::ACCESS, tr("Accessibility"), None, Act::Url("ms-settings:easeofaccess".into())),
     ];
     let mut it = tiles.into_iter();

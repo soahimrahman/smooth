@@ -111,6 +111,53 @@ pub fn reg_set_text(root: HKEY, path: &str, name: &str, value: &str) -> Result<(
 pub fn reg_set_u32(root: HKEY, path: &str, name: &str, value: u32) -> Result<()> {
     unsafe { RegSetKeyValueW(root, &HSTRING::from(path), &HSTRING::from(name), REG_DWORD.0, Some(&value as *const _ as _), 4).ok() }
 }
+pub fn reg_set_bytes(root: HKEY, path: &str, name: &str, value: &[u8]) -> Result<()> {
+    unsafe { RegSetKeyValueW(root, &HSTRING::from(path), &HSTRING::from(name), REG_BINARY.0, Some(value.as_ptr() as _), value.len() as u32).ok() }
+}
+
+const NIGHT_LIGHT: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
+
+pub fn night_light_on() -> bool {
+    reg_bytes(HKEY_CURRENT_USER, NIGHT_LIGHT, "Data")
+        .is_some_and(|d| d.len() >= 25 && d[23] == 0x10 && d[24] == 0x00)
+}
+
+pub fn toggle_night_light() -> bool {
+    let Some(data) = reg_bytes(HKEY_CURRENT_USER, NIGHT_LIGHT, "Data") else {
+        open("ms-settings:nightlight");
+        return false;
+    };
+    if data.len() < 25 {
+        open("ms-settings:nightlight");
+        return false;
+    }
+    let currently_on = data[23] == 0x10 && data[24] == 0x00;
+    let mut out = if currently_on {
+        let mut v = Vec::with_capacity(data.len() - 2);
+        v.extend_from_slice(&data[..23]);
+        v[18] = 0x13;
+        v.extend_from_slice(&data[25..]);
+        v
+    } else {
+        let mut v = Vec::with_capacity(data.len() + 2);
+        v.extend_from_slice(&data[..23]);
+        v[18] = 0x15;
+        v.push(0x10);
+        v.push(0x00);
+        v.extend_from_slice(&data[23..]);
+        v
+    };
+    for b in &mut out[10..14] {
+        let low = (*b & 0x7F) + 1;
+        if low < 0x80 {
+            *b = (*b & 0x80) | low;
+            break;
+        }
+        *b &= 0x80;
+    }
+    let _ = reg_set_bytes(HKEY_CURRENT_USER, NIGHT_LIGHT, "Data", &out);
+    !currently_on
+}
 pub fn reg_delete(root: HKEY, path: &str, name: &str) {
     unsafe {
         let _ = RegDeleteKeyValueW(root, &HSTRING::from(path), &HSTRING::from(name));

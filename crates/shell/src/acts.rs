@@ -267,6 +267,23 @@ impl App {
                 let _ = self.to.net.send(net::Cmd::BluetoothPower(on));
                 self.dirty |= topic::NET;
             }
+            Act::NightLight => {
+                let _ = util::toggle_night_light();
+                self.dirty |= topic::VIEW;
+            }
+            Act::Airplane => {
+                let any_on = self.st.net.wifi == Some(true) || self.st.net.bluetooth == Some(true);
+                let target = !any_on;
+                if self.st.net.wifi.is_some() {
+                    self.st.net.wifi = Some(target);
+                    let _ = self.to.net.send(net::Cmd::WifiPower(target));
+                }
+                if self.st.net.bluetooth.is_some() {
+                    self.st.net.bluetooth = Some(target);
+                    let _ = self.to.net.send(net::Cmd::BluetoothPower(target));
+                }
+                self.dirty |= topic::NET | topic::VIEW;
+            }
             Act::Connect(ssid, ask) => {
                 if ask {
                     self.st.drafts.insert(Field::WifiPassword, TextBox::default());
