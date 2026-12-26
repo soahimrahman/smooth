@@ -381,6 +381,33 @@ impl Glass {
         fade(&self.root, None, 0.0, time, Duration::ZERO)?;
         zoom(&self.root, None, 0.96, time)
     }
+    /// Lively spring pop-in from the center with a smooth upward glide.
+    pub fn sheet_in(&self, from: (f32, f32), time: Duration) -> Result<()> {
+        self.show()?;
+        if time.is_zero() {
+            return Ok(());
+        }
+        self.root.SetCenterPoint(Vector3 { X: from.0, Y: from.1, Z: 0.0 })?;
+        let spring = Some(Spring::new(22.0, 0.72));
+        fade(&self.root, Some(0.0), 1.0, time.max(Duration::from_millis(200)), Duration::ZERO)?;
+        scale(&self.root, Some(0.84), 1.0, spring, Duration::ZERO)?;
+        go(&self.root, h!("Offset.Y"), Some(28.0), 0.0, spring, Duration::ZERO)
+    }
+    /// Smooth scale-down and downward glide on close.
+    pub fn sheet_out(&self, time: Duration) -> Result<()> {
+        if time.is_zero() || !self.visible() {
+            return self.hide();
+        }
+        let dur = time.max(Duration::from_millis(180));
+        self.visible.set(false);
+        self.fade_until.set(Some(Instant::now() + dur));
+        fade(&self.root, None, 0.0, dur, Duration::ZERO)?;
+        zoom(&self.root, None, 0.86, dur)?;
+        let a = self.gfx.compositor.CreateScalarKeyFrameAnimation()?;
+        a.InsertKeyFrameWithEasingFunction(1.0, 22.0, &ease(&self.gfx.compositor)?)?;
+        a.SetDuration(span(dur))?;
+        self.root.StartAnimation(h!("Offset.Y"), &a)
+    }
     /// On its way out, but still to be seen.
     pub fn leaving(&self) -> bool {
         self.fade_until.get().is_some()

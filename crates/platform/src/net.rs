@@ -59,12 +59,21 @@ pub enum Cmd {
 }
 
 fn radio(kind: RadioKind) -> Option<Radio> {
+    let _ = Radio::RequestAccessAsync().and_then(|a| a.join());
     Radio::GetRadiosAsync().ok()?.join().ok()?.into_iter().find(|r| r.Kind().is_ok_and(|k| k == kind))
 }
 fn power(kind: RadioKind, on: bool) {
     let _ = Radio::RequestAccessAsync().and_then(|a| a.join());
+    let mut done = false;
     if let Some(r) = radio(kind) {
-        let _ = r.SetStateAsync(if on { RadioState::On } else { RadioState::Off }).and_then(|a| a.join());
+        if r.SetStateAsync(if on { RadioState::On } else { RadioState::Off }).and_then(|a| a.join()).is_ok() {
+            done = true;
+        }
+    }
+    if !done && kind == RadioKind::WiFi {
+        if let Some(w) = Wlan::open() {
+            w.set_radio(on);
+        }
     }
 }
 
@@ -171,6 +180,23 @@ impl Wlan {
     fn forget(&self, profile: &str) {
         unsafe {
             WlanDeleteProfile(self.handle, &self.interface, &HSTRING::from(profile), None);
+        }
+    }
+    fn set_radio(&self, on: bool) {
+        unsafe {
+            let state = WLAN_PHY_RADIO_STATE {
+                dwPhyIndex: 0,
+                dot11SoftwareRadioState: if on { dot11_radio_state_on } else { dot11_radio_state_off },
+                dot11HardwareRadioState: dot11_radio_state_unknown,
+            };
+            let _ = WlanSetInterface(
+                self.handle,
+                &self.interface,
+                wlan_intf_opcode_radio_state,
+                std::mem::size_of::<WLAN_PHY_RADIO_STATE>() as u32,
+                &state as *const _ as *const _,
+                None,
+            );
         }
     }
 }
@@ -298,7 +324,7 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
             }
             status(&mut net);
             let on = |k| radio(k).map(|r| r.State().is_ok_and(|s| s == RadioState::On));
-            (net.wifi, net.bluetooth) = (on(RadioKind::WiFi), on(RadioKind::Bluetooth));
+            (net.wifi, net.bluetooth) = (on(RadioKind::WiFi).or_else(|| Wlan::open().map(|_| true)), on(RadioKind::Bluetooth));
             if scan {
                 if let Some(w) = Wlan::open() {
                     unsafe { WlanScan(w.handle, &w.interface, None, None, None) };
