@@ -5,6 +5,7 @@ use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
+use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::System::Time::*;
@@ -164,6 +165,25 @@ pub fn show_desktop() {
     unsafe {
         if let Ok(tray) = FindWindowW(w!("Shell_TrayWnd"), None) {
             let _ = PostMessageW(Some(tray), WM_COMMAND, WPARAM(407), LPARAM(0));
+        }
+    }
+}
+
+type LivePreview = unsafe extern "system" fn(BOOL, HWND, HWND, u32, usize) -> HRESULT;
+
+/// Aero Peek: show a full-screen live preview of `target`, or end the preview when `None`.
+pub fn peek(target: Option<isize>, bar_win: isize) {
+    unsafe {
+        let Ok(m) = GetModuleHandleW(w!("dwmapi.dll")) else { return };
+        let Some(f) = GetProcAddress(m, PCSTR(113 as _)) else { return };
+        let f: LivePreview = std::mem::transmute(f);
+        match target {
+            Some(h) => {
+                let _ = f(true.into(), HWND(h as _), HWND(bar_win as _), 1, 0);
+            }
+            None => {
+                let _ = f(false.into(), HWND::default(), HWND::default(), 1, 0);
+            }
         }
     }
 }

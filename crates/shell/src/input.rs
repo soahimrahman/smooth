@@ -261,6 +261,14 @@ impl App {
                 }
             }
         }
+        let peek = match (self.panel(), hit, &spot) {
+            (Some(What::Windows(_)), Some((win, Slot::Pop, _)), Some(s)) => match s.act {
+                Act::Window(w) => Some((w, win)),
+                _ => None,
+            },
+            _ => None,
+        };
+        self.set_peek(peek);
         self.previews(hit, spot.map(|s| (s.act, s.tip)));
     }
 
@@ -340,6 +348,7 @@ impl App {
         }
         let (x, y) = self.screens[n].point(x, y);
         self.point(n, Some((x, y)));
+        self.set_peek(None);
         self.hide_tip();
         self.show_focus(None);
         let hit = self.screens[n].hit(&self.st, x, y);

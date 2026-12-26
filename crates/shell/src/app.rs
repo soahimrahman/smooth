@@ -219,6 +219,7 @@ pub struct App {
     memory: Memory,
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
+    peeking: Option<isize>,
     quit: bool,
 }
 
@@ -309,6 +310,7 @@ impl App {
             apps_again: vec![],
             memory: store::load(&crate::update::memory_file()),
             pins_were: vec![],
+            peeking: None,
             quit: false,
         };
         a.tidy();
@@ -1604,7 +1606,20 @@ impl App {
         }
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
+    pub(crate) fn set_peek(&mut self, target: Option<(isize, isize)>) {
+        let want = target.map(|(h, _)| h);
+        if self.peeking == want {
+            return;
+        }
+        self.peeking = want;
+        match target {
+            Some((h, win)) => util::peek(Some(h), win),
+            None => util::peek(None, 0),
+        }
+    }
+
     pub fn close(&mut self, back: bool) {
+        self.set_peek(None);
         self.clear_tray_menu();
         self.close_menu();
         self.shown.tip = None;
