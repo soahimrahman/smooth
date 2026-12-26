@@ -34,5 +34,30 @@ pub fn load(key: &str) -> Option<Pixels> {
     if key.contains(":\\") && ["png", "jpg", "jpeg", "ico", "webp", "bmp"].contains(&ext.as_str()) {
         return image::load(key, 96).ok();
     }
-    apps::icon(key, SIZE.load(Relaxed)).or_else(|| apps::sender_icon(key))
+    apps::icon(key, SIZE.load(Relaxed))
+        .or_else(|| apps::sender_icon(key))
+        .or_else(|| chrome_profile_icon(key))
+        .or_else(|| key.split('.').next().filter(|b| *b != key).and_then(|b| apps::icon(b, SIZE.load(Relaxed))))
+}
+
+fn chrome_profile_icon(key: &str) -> Option<Pixels> {
+    if !key.to_ascii_lowercase().starts_with("chrome.") {
+        return None;
+    }
+    let seg = key.rsplit('.').next()?;
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    let base = std::path::PathBuf::from(local).join(r"Google\Chrome\User Data");
+    let spaced = seg
+        .strip_prefix("Profile")
+        .filter(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()))
+        .map(|r| format!("Profile {r}"));
+    for dir in [Some(seg.to_string()), spaced].into_iter().flatten() {
+        let ico = base.join(&dir).join("Google Profile.ico");
+        if ico.is_file() {
+            if let Ok(p) = image::load(&ico.to_string_lossy(), 96) {
+                return Some(p);
+            }
+        }
+    }
+    None
 }

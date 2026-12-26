@@ -1264,15 +1264,37 @@ impl App {
         let mut owner = HashMap::new();
         for w in &list {
             let own = smooth_core::tasks::own_shortcut(&w.aumid, &st.shortcuts, &apps).map(str::to_string);
-            let app = || smooth_core::tasks::match_app(&w.aumid, &w.exe, &apps).map(|i| st.apps[i].id.clone());
+            let distinct_aumid = !w.aumid.is_empty()
+                && (w.aumid.contains(".UserData.")
+                    || w.aumid.contains("._crx_")
+                    || (!w.exe.is_empty()
+                        && list.iter().any(|o| {
+                            o.hwnd != w.hwnd
+                                && o.exe.eq_ignore_ascii_case(&w.exe)
+                                && !o.aumid.is_empty()
+                                && !o.aumid.eq_ignore_ascii_case(&w.aumid)
+                        })));
+            let app = || {
+                if distinct_aumid {
+                    st.apps.iter().find(|a| a.id.eq_ignore_ascii_case(&w.aumid)).map(|a| a.id.clone())
+                } else {
+                    smooth_core::tasks::match_app(&w.aumid, &w.exe, &apps).map(|i| st.apps[i].id.clone())
+                }
+            };
             let id = own.or_else(app).unwrap_or_else(|| {
-                // A pinned program that is not in the app list goes by its path.
-                if !w.exe.is_empty() {
+                if distinct_aumid {
+                    w.aumid.clone()
+                } else if !w.exe.is_empty() {
                     w.exe.clone()
                 } else {
                     w.aumid.clone()
                 }
             });
+            if distinct_aumid && !st.apps.iter().any(|a| a.id == id) && !st.names.contains_key(&id) {
+                let label = id.rsplit('.').next().unwrap_or(&id);
+                let base = if !w.exe.is_empty() { util::file_stem(&w.exe) } else { id.split('.').next().unwrap_or(&id).to_string() };
+                st.names.insert(id.clone(), format!("{base} ({label})"));
+            }
             owner.insert(w.hwnd, id);
         }
         let pairs: Vec<(isize, String)> = list.iter().map(|w| (w.hwnd, owner[&w.hwnd].clone())).collect();
