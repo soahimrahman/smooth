@@ -197,6 +197,7 @@ pub enum Act {
     Bluetooth(bool),
     NightLight,
     Airplane,
+    ShowDesktop,
     Connect(String, bool),
     Disconnect,
     Output(String),

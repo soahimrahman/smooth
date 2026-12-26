@@ -122,26 +122,7 @@ impl Thumbs {
             let q = at.center((w * k).round(), (h * k).round());
             let q = rect(q.x.round(), q.y.round(), q.w, q.h);
             let whole = RECT { left: 0, top: 0, right: size.cx, bottom: size.cy };
-            if let (Some(f), Some(t)) = (shared(), self.tree()) {
-                const ENABLE_3D: u32 = 0x400_0000;
-                let p = DWM_THUMBNAIL_PROPERTIES {
-                    dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | ENABLE_3D,
-                    rcDestination: whole,
-                    rcSource: whole,
-                    opacity: 255,
-                    fVisible: true.into(),
-                    ..Default::default()
-                };
-                let (mut v, mut id) = (std::ptr::null_mut(), 0isize);
-                if f(win, source, 2, &p, t.dev.as_raw(), &mut v, &mut id).is_ok() && !v.is_null() {
-                    let v = IUnknown::from_raw(v);
-                    if let Ok(page) = place(t, &v, q, k, (w, h), radius) {
-                        let _ = DwmUnregisterThumbnail(plain);
-                        return Some(Pic { source: src, at, fills: q, k, id, page: Some(page) });
-                    }
-                    let _ = DwmUnregisterThumbnail(id);
-                }
-            }
+            let _ = (whole, radius);
             let p = Pic { source: src, at, fills: q, k, id: plain, page: None };
             p.put();
             Some(p)
@@ -163,7 +144,13 @@ impl Pic {
                 Some(v) => v.SetTransform2(&Matrix3x2 { M11: self.k, M12: 0.0, M21: 0.0, M22: self.k, M31: q.x, M32: q.y }),
                 None => {
                     let to = RECT { left: q.x as i32, top: q.y as i32, right: q.right() as i32, bottom: q.bottom() as i32 };
-                    let p = DWM_THUMBNAIL_PROPERTIES { dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION, rcDestination: to, fVisible: true.into(), ..Default::default() };
+                    let p = DWM_THUMBNAIL_PROPERTIES {
+                        dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY,
+                        rcDestination: to,
+                        opacity: 255,
+                        fVisible: true.into(),
+                        ..Default::default()
+                    };
                     DwmUpdateThumbnailProperties(self.id, &p)
                 }
             };

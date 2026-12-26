@@ -284,6 +284,9 @@ impl App {
                 }
                 self.dirty |= topic::NET | topic::VIEW;
             }
+            Act::ShowDesktop => {
+                util::show_desktop();
+            }
             Act::Connect(ssid, ask) => {
                 if ask {
                     self.st.drafts.insert(Field::WifiPassword, TextBox::default());

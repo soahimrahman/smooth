@@ -158,6 +158,15 @@ pub fn toggle_night_light() -> bool {
     let _ = reg_set_bytes(HKEY_CURRENT_USER, NIGHT_LIGHT, "Data", &out);
     !currently_on
 }
+
+/// Toggle Show Desktop (minimize / restore all windows) via Explorer's Shell_TrayWnd command.
+pub fn show_desktop() {
+    unsafe {
+        if let Ok(tray) = FindWindowW(w!("Shell_TrayWnd"), None) {
+            let _ = PostMessageW(Some(tray), WM_COMMAND, WPARAM(407), LPARAM(0));
+        }
+    }
+}
 pub fn reg_delete(root: HKEY, path: &str, name: &str) {
     unsafe {
         let _ = RegDeleteKeyValueW(root, &HSTRING::from(path), &HSTRING::from(name));

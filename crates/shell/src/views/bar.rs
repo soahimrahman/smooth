@@ -310,6 +310,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.gap(7.0);
                 f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
             });
+            chunk(f, tr("Show desktop"), String::new(), Act::ShowDesktop, &mut |f| {
+                f.icon('\u{E7F4}', 14.0, c.dim);
+            });
             f.gap(6.0);
             return;
         }
