@@ -1,0 +1,29 @@
+name: build-custom
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --release --locked -p smooth-shell
+      - name: Publish custom release
+        run: |
+          gh release delete custom-centered-start --yes || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f custom-centered-start
+          git push -f origin custom-centered-start
+          gh release create custom-centered-start target/release/smooth.exe --title "Smooth Custom (Centered Start)" --notes "Patched Smooth with Start menu opening in the center of the screen with spring animation."
