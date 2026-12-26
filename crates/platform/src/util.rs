@@ -160,12 +160,28 @@ pub fn toggle_night_light() -> bool {
     !currently_on
 }
 
-/// Toggle Show Desktop (minimize / restore all windows) via Explorer's Shell_TrayWnd command.
+/// Toggle Show Desktop (minimize / restore all windows) via IShellDispatch4::ToggleDesktop.
 pub fn show_desktop() {
     unsafe {
-        if let Ok(tray) = FindWindowW(w!("Shell_TrayWnd"), None) {
-            let _ = PostMessageW(Some(tray), WM_COMMAND, WPARAM(407), LPARAM(0));
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if let Ok(shell) = CoCreateInstance::<_, IShellDispatch4>(&Shell, None, CLSCTX_ALL) {
+            if shell.ToggleDesktop().is_ok() {
+                return;
+            }
         }
+        let key = |vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() },
+            },
+        };
+        let inputs = [
+            key(VK_LWIN, KEYBD_EVENT_FLAGS(0)),
+            key(VK_D, KEYBD_EVENT_FLAGS(0)),
+            key(VK_D, KEYEVENTF_KEYUP),
+            key(VK_LWIN, KEYEVENTF_KEYUP),
+        ];
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
     }
 }
 
