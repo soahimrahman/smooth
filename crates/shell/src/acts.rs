@@ -285,7 +285,21 @@ impl App {
                 self.dirty |= topic::NET | topic::VIEW;
             }
             Act::ShowDesktop => {
-                util::show_desktop();
+                self.close(false);
+                let open: Vec<isize> = self.st.wins.iter().filter(|w| !w.minimized).map(|w| w.hwnd).collect();
+                if !open.is_empty() {
+                    self.desktop_hidden = open.clone();
+                    for h in open {
+                        wins::minimize(h);
+                    }
+                } else {
+                    let restore = std::mem::take(&mut self.desktop_hidden);
+                    for h in restore.into_iter().rev() {
+                        if wins::exists(h) {
+                            wins::activate(h);
+                        }
+                    }
+                }
             }
             Act::Connect(ssid, ask) => {
                 if ask {

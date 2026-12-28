@@ -1131,11 +1131,33 @@ impl App {
             Some((x, y)) => {
                 self.at_the_edge(n);
                 let (x, y) = self.screens[n].point(x, y);
-                let on_pill = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill), _)));
+                let hit = self.screens[n].hit(&self.st, x, y);
+                let on_pill = matches!(hit, Some((Slot::Bar(Island::Pill), _)));
                 if on_pill && self.shown.panel.is_none() && self.st.cfg.home.stash {
                     (self.st.tab, self.st.day) = (Tab::Stash, self.st.today());
                     if let (m, Some(r)) = (self.screens[n].m.id, self.screens[n].island(Island::Pill)) {
                         self.open_soft(What::Home, m, r);
+                    }
+                } else if let Some((slot, Some(place))) = hit {
+                    if let Some((s, r)) = self.screens[n].spot(slot, place).map(|(s, r)| (s.clone(), r)) {
+                        match s.act {
+                            Act::App(id) if matches!(slot, Slot::Bar(Island::Apps)) => {
+                                let m = self.screens[n].m.id;
+                                let list: Vec<isize> = self.st.windows_on(&id, m).iter().map(|w| w.hwnd).collect();
+                                if list.len() == 1 {
+                                    wins::activate(list[0]);
+                                } else if list.len() > 1 {
+                                    let already = matches!(self.panel(), Some(What::Windows(cur)) if cur == &id);
+                                    if !already {
+                                        self.open_soft(What::Windows(id), m, r);
+                                    }
+                                }
+                            }
+                            Act::Window(w) if slot == Slot::Pop => {
+                                wins::activate(w);
+                            }
+                            _ => {}
+                        }
                     }
                 }
                 self.cancel(Tick::Unhover);

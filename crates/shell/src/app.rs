@@ -220,6 +220,7 @@ pub struct App {
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
     peeking: Option<isize>,
+    pub(crate) desktop_hidden: Vec<isize>,
     quit: bool,
 }
 
@@ -311,6 +312,7 @@ impl App {
             memory: store::load(&crate::update::memory_file()),
             pins_were: vec![],
             peeking: None,
+            desktop_hidden: vec![],
             quit: false,
         };
         a.tidy();
