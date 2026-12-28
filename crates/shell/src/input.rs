@@ -268,7 +268,7 @@ impl App {
             },
             _ => None,
         };
-        self.set_peek(peek);
+        self.hover_peek(peek);
         self.previews(hit, spot.map(|s| (s.act, s.tip)));
     }
 

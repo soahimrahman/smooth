@@ -46,6 +46,7 @@ pub enum Tick {
     Look,
     Cover,
     Tip,
+    Peek,
     /// The pointer left a preview.
     Unhover,
     /// Nothing has come of what was started.
@@ -220,6 +221,7 @@ pub struct App {
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
     peeking: Option<isize>,
+    peek_want: Option<(isize, isize)>,
     pub(crate) desktop_hidden: Vec<isize>,
     quit: bool,
 }
@@ -312,6 +314,7 @@ impl App {
             memory: store::load(&crate::update::memory_file()),
             pins_were: vec![],
             peeking: None,
+            peek_want: None,
             desktop_hidden: vec![],
             quit: false,
         };
@@ -572,6 +575,11 @@ impl App {
             }
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
+            Tick::Peek => {
+                if let Some(t) = self.peek_want {
+                    self.set_peek(Some(t));
+                }
+            }
             Tick::Unhover => {
                 if self.soft {
                     self.close(false);
@@ -1608,7 +1616,34 @@ impl App {
         }
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
+    pub(crate) fn hover_peek(&mut self, target: Option<(isize, isize)>) {
+        match target {
+            None => {
+                self.peek_want = None;
+                self.cancel(Tick::Peek);
+                self.set_peek(None);
+            }
+            Some((w, win)) => {
+                if self.peeking == Some(w) {
+                    return;
+                }
+                if self.peeking.is_some() {
+                    self.peek_want = Some((w, win));
+                    self.cancel(Tick::Peek);
+                    self.set_peek(Some((w, win)));
+                } else if self.peek_want != Some((w, win)) {
+                    self.peek_want = Some((w, win));
+                    self.after(Tick::Peek, 250);
+                }
+            }
+        }
+    }
+
     pub(crate) fn set_peek(&mut self, target: Option<(isize, isize)>) {
+        if target.is_none() {
+            self.peek_want = None;
+            self.cancel(Tick::Peek);
+        }
         let want = target.map(|(h, _)| h);
         if self.peeking == want {
             return;

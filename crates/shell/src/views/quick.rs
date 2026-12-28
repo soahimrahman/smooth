@@ -404,7 +404,12 @@ pub fn body(ui: &mut Ui, q: Quick) {
         }
         Quick::Bluetooth => {
             for d in &st.net.devices {
-                let mut r = a.cut_top(48.0).inset(12.0, 2.0);
+                let row = a.cut_top(48.0).inset(0.0, 2.0);
+                if d.connected {
+                    ui.p.fill(row, 12.0, c.accent.alpha(0.18));
+                }
+                ui.spot(row, &d.name, 12.0, Act::Url("ms-settings:bluetooth".into())).role = Role::Radio(d.connected);
+                let mut r = row.inset(12.0, 0.0);
                 ui.p.icon(g::BLUETOOTH, r.cut_left(20.0), 15.0, if d.connected { c.accent } else { c.dim });
                 r.cut_left(12.0);
                 if let Some(b) = d.battery {
